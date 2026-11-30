@@ -163,6 +163,18 @@
   #tip .t-title { font-weight: 700; margin-bottom: 2px; }
   #tip .t-sub { color: var(--text-secondary); }
 
+  /* 標的說明卡 */
+  #tip.info { width: 320px; max-width: calc(100vw - 16px); line-height: 1.6; overflow-wrap: anywhere; }
+  #tip.info dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 10px; margin-top: 6px; }
+  #tip.info dt { color: var(--text-muted); white-space: nowrap; }
+  #tip.info .t-note { margin-top: 6px; font-size: 11px; color: var(--text-muted); }
+  .risk { display: inline-block; padding: 0 8px; border: 1px solid var(--risk); border-radius: 99px; font-weight: 600; }
+  .risk::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: var(--risk); }
+  .c-ticker { cursor: help; }
+  .tickrow { display: flex; align-items: center; gap: 4px; }
+  .tickrow .ticker { min-width: 0; }
+  .infomark { flex: none; font-size: 11px; color: var(--text-muted); }
+
   /* 資產表格 */
   table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
   th, td { padding: 8px 10px; text-align: right; white-space: nowrap; }
@@ -793,6 +805,7 @@ function makeSeg(ticker, pct, color, tipText) {
 }
 
 function renderTable(rows, total, targetSum) {
+  if (infoCell) hideTip();
   const tbody = document.getElementById("tbody");
   tbody.innerHTML = "";
   const maxDev = Math.max(5, ...rows.map(r => Math.abs(r.dev || 0)));
@@ -835,7 +848,7 @@ function renderTable(rows, total, targetSum) {
 
     tr.innerHTML =
       '<td class="sortcell"><span class="drag" data-i="' + i + '" title="拖曳調整順序" aria-hidden="true">⠿</span></td>' +
-      '<td class="left c-ticker"><span class="ticker" style="border-left:3px solid ' + colorOf(a) + ';padding-left:7px">' + esc(a.ticker) + "</span>" +
+      '<td class="left c-ticker" data-i="' + i + '"><span class="tickrow"><span class="ticker" style="border-left:3px solid ' + colorOf(a) + ';padding-left:7px">' + esc(a.ticker) + '</span><span class="infomark" aria-hidden="true">ⓘ</span></span>' +
         (a.name ? '<span class="name">' + esc(a.name) + "</span>" : "") +
         (a.error ? '<span class="rowerr">' + esc(a.error) + "</span>" : "") + fxErr + "</td>" +
       '<td class="c-cur"><span class="cur">' + esc(a.currency || "?") + "</span></td>" +
@@ -928,16 +941,134 @@ function renderHistory() {
   svg.addEventListener("mouseleave", () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
 }
 
+/* ---------- 標的說明（內建） ---------- */
+/* 追蹤指數與投資範圍取自發行商／指數資料；風險等級是本工具的簡化分級，非官方 RR 等級 */
+const ETF_INFO = {
+  "VT": {
+    desc: "一檔買進全球股市，被動追蹤指數。",
+    invest: "FTSE Global All Cap Index：已開發與新興市場（含美國）的股票",
+    exchange: "美國 NYSE Arca", risk: "中高",
+    riskNote: "全部是股票，會隨全球股市大幅漲跌；含新興市場，非美元部位有匯率風險。",
+  },
+  "VALU.L": {
+    desc: "投資全球股市的 UCITS ETF，美元級別，股息不配出、直接再投入（累積型）。",
+    invest: "FTSE Global All Cap Index：已開發與新興市場的大、中、小型股",
+    exchange: "英國倫敦證交所 LSE", risk: "中高",
+    riskNote: "全部是股票，會隨全球股市大幅漲跌；有多國匯率風險。",
+  },
+  "006208.TW": {
+    desc: "富邦台50，一次持有台股市值前 50 大公司，半年配息。",
+    invest: "臺灣50指數的成分股",
+    exchange: "臺灣證券交易所", risk: "高",
+    riskNote: "只投資台股；台積電占比超過五成，單一公司與科技半導體產業集中度高。與 0050 追蹤同一指數，兩者同時持有不會增加分散效果。",
+  },
+  "0050.TW": {
+    desc: "元大台灣50，一次持有台股市值前 50 大公司。",
+    invest: "臺灣50指數（FTSE TWSE Taiwan 50 Index）的成分股",
+    exchange: "臺灣證券交易所", risk: "高",
+    riskNote: "只投資台股，無法靠分散避開台股整體下跌；權值股集中度高。與 006208 追蹤同一指數，兩者同時持有不會增加分散效果。",
+  },
+  "VGIT": {
+    desc: "美國中期公債 ETF。",
+    invest: "Bloomberg U.S. Treasury 3-10 Year Bond Index：剩餘年期 3～10 年的美國公債",
+    exchange: "美國 Nasdaq", risk: "中",
+    riskNote: "美國公債信用風險低，但利率上升時價格會下跌；以台幣衡量有美元匯率風險。",
+  },
+  "00865B.TW": {
+    desc: "國泰美國短期公債 ETF，不配息。",
+    invest: "彭博美國短期公債指數：剩餘年期 1 年以下的美國公債",
+    exchange: "臺灣證券交易所（台幣交易）", risk: "低",
+    riskNote: "天期短，利率造成的價格波動小；雖用台幣交易，資產是美元，匯率變動會直接影響報酬。",
+  },
+  "IBIT": {
+    desc: "追蹤比特幣價格的信託，在美股市場交易。不是依美國 1940 年投資公司法註冊的基金。",
+    invest: "比特幣（參考 CME CF Bitcoin Reference Rate – New York Variant）",
+    exchange: "美國 Nasdaq", risk: "極高",
+    riskNote: "單一資產、價格波動劇烈，可能虧損本金；另有大戶拋售、駭客入侵與市場情緒等風險。",
+  },
+  "BNDX": {
+    desc: "美國以外的全球投資等級債券 ETF，匯率避險回美元。",
+    invest: "Bloomberg Global Aggregate ex-USD Float Adjusted RIC Capped Index（美元避險）",
+    exchange: "美國 Nasdaq", risk: "中",
+    riskNote: "有利率與信用風險；避險未必完全抵銷各國匯率變動，且以台幣衡量仍有美元匯率風險。",
+  },
+  "VNQ": {
+    desc: "美國不動產類股 ETF。",
+    invest: "MSCI US Investable Market Real Estate 25/50 Index：美國不動產類股",
+    exchange: "美國 NYSE Arca", risk: "高",
+    riskNote: "集中在單一產業，對利率與房市景氣敏感，價格波動大。",
+  },
+  "BND": {
+    desc: "美國整體債券市場 ETF。",
+    invest: "Bloomberg U.S. Aggregate Float Adjusted Index：美元計價、固定利率的投資等級應稅債券",
+    exchange: "美國 Nasdaq", risk: "中",
+    riskNote: "利率上升時價格下跌，另有信用風險；以台幣衡量有美元匯率風險。",
+  },
+};
+const RISK_COLOR = {
+  "低": "var(--status-good)", "中": "var(--status-warn)", "中高": "var(--c8)",
+  "高": "var(--status-crit)", "極高": "var(--status-crit)",
+};
+const SUFFIX_EXCHANGE = [[".TWO", "臺灣櫃買中心"], [".TW", "臺灣證券交易所"], [".L", "英國倫敦證交所 LSE"]];
+
+function infoHtml(a) {
+  const info = ETF_INFO[a.ticker];
+  const suffix = SUFFIX_EXCHANGE.find(x => a.ticker.endsWith(x[0]));
+  const exchange = info ? info.exchange : suffix ? suffix[1] : "—";
+  const line = (label, value) => "<dt>" + label + "</dt><dd>" + value + "</dd>";
+  return '<div class="t-title">' + esc(a.ticker) + "</div>" +
+    (a.name ? '<div class="t-sub">' + esc(a.name) + "</div>" : "") +
+    "<dl>" +
+      (info ? line("簡單說明", esc(info.desc)) + line("投資標的", esc(info.invest)) : "") +
+      line("交易所", esc(exchange)) +
+      line("計價幣別", esc(a.currency || "—")) +
+      (info ? line("風險評估", '<span class="risk" style="--risk:' + RISK_COLOR[info.risk] + '">' + info.risk + "風險</span><br>" + esc(info.riskNote)) : "") +
+    "</dl>" +
+    '<div class="t-note">' + (info
+      ? "風險分級（低／中／中高／高／極高）為簡化判斷，僅供參考，非官方風險等級。"
+      : "尚無內建說明。") + "</div>";
+}
+
 /* ---------- Tooltip ---------- */
 const tip = document.getElementById("tip");
-function showTip(e, html) {
+let infoCell = null;
+function showTip(e, html, cls) {
+  infoCell = null;
+  tip.className = cls || "";
   tip.innerHTML = html;
   tip.style.display = "block";
   const x = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
-  const y = Math.min(e.clientY + 14, window.innerHeight - tip.offsetHeight - 8);
-  tip.style.left = x + "px"; tip.style.top = y + "px";
+  let y = e.clientY + 14;
+  if (y + tip.offsetHeight > window.innerHeight - 8) y = e.clientY - tip.offsetHeight - 14;   // 下方放不下就改放游標上方
+  y = Math.max(8, Math.min(y, window.innerHeight - tip.offsetHeight - 8));
+  tip.style.left = Math.max(8, x) + "px"; tip.style.top = y + "px";
 }
-function hideTip() { tip.style.display = "none"; }
+function hideTip() { tip.style.display = "none"; infoCell = null; }
+
+/* 標的說明卡：滑鼠移入顯示，觸控裝置用點的 */
+function showInfo(e, cell) {
+  const a = state.assets[Number(cell.dataset.i)];
+  if (!a) return;
+  showTip(e, infoHtml(a), "info");
+  infoCell = cell;
+}
+document.getElementById("tbody").addEventListener("pointermove", e => {
+  if (e.pointerType !== "mouse" || e.buttons) return;
+  const cell = e.target.closest(".c-ticker");
+  if (cell) showInfo(e, cell);
+  else if (infoCell) hideTip();
+});
+document.getElementById("tbody").addEventListener("pointerleave", e => {
+  if (e.pointerType === "mouse" && infoCell) hideTip();
+});
+document.addEventListener("click", e => {
+  const cell = e.target.closest("#tbody .c-ticker");
+  if (cell) {
+    if (e.pointerType !== "mouse" && infoCell === cell) hideTip();
+    else showInfo(e, cell);
+  } else if (infoCell) hideTip();
+});
+window.addEventListener("scroll", () => { if (infoCell) hideTip(); }, { passive: true });
 
 /* ---------- 事件 ---------- */
 document.getElementById("refreshBtn").addEventListener("click", refreshAll);
