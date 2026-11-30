@@ -452,6 +452,7 @@
   <footer>
     資料來源：Yahoo Finance（報價，約延遲 15–20 分鐘）、open.er-api.com（匯率）。
     持股、目標比率與雲端連線設定僅存在你這台裝置的瀏覽器 localStorage（可用「匯出設定」備份或搬到其他裝置，匯出檔不含雲端連線設定）；設定雲端連線後，持股與每日快照會寫入你自己的 Google 試算表。<br>
+    未設定雲端連線的訪客看到的是每日存檔報價（非即時），且僅涵蓋部分標的。<br>
     本工具僅供參考，不構成投資建議；下單前請以券商即時報價為準。
   </footer>
 </div>
@@ -463,6 +464,8 @@
 
 /* ---------- 狀態與儲存 ---------- */
 const LS_KEY = "asset-rebalance-v1";
+/* 未設定雲端連線的訪客從這裡讀每日存檔報價（Apps Script 的 /exec 網址，不含 token）；空字串代表停用 */
+const PUBLIC_QUOTES_URL = "https://script.google.com/macros/s/AKfycbzRqCjAZJDkL5ZrQ0lI9u81rWqpOXohW8GmlOQAC-GxZOBW-BXp7LSkAvIxjXrMRleB/exec";
 
 const DEFAULT_STATE = {
   base: "TWD",
@@ -591,11 +594,19 @@ async function refreshAll() {
   setStatus("更新中…");
 
   let note = "";
+  let archivedAt = null;
   if (gsConfigured()) {
     try {
       await refreshViaGs();
     } catch (e) {
       note = "雲端中繼失敗（" + e.message + "），改用公開代理備援。";
+      await refreshViaProxies();
+    }
+  } else if (PUBLIC_QUOTES_URL) {
+    try {
+      archivedAt = await refreshViaPublic();
+    } catch (e) {
+      note = "每日存檔讀取失敗，改用公開代理備援。";
       await refreshViaProxies();
     }
   } else {
@@ -604,9 +615,12 @@ async function refreshAll() {
 
   const failed = state.assets.filter(a => a.error).map(a => a.ticker);
   setStatus((note ? note + " " : "") +
-    (failed.length ? "部分報價更新失敗：" + failed.join("、") + "（顯示上次成功的價格）" : ""));
-  document.getElementById("lastUpdate").textContent =
-    "最後更新 " + new Date().toLocaleTimeString("zh-TW", { hour12: false });
+    (!failed.length ? "" : archivedAt
+      ? "以下標的沒有最新存檔報價：" + failed.join("、")
+      : "部分報價更新失敗：" + failed.join("、") + "（顯示上次成功的價格）"));
+  document.getElementById("lastUpdate").textContent = archivedAt
+    ? "每日存檔報價（非即時）· 存檔時間 " + fmtTime(archivedAt)
+    : "最後更新 " + new Date().toLocaleTimeString("zh-TW", { hour12: false });
 
   saveState();
   render();
@@ -632,6 +646,36 @@ async function refreshViaGs() {
     if (state.fx.auto && j.rates.TWD) { state.fx.rate = j.rates.TWD; state.fx.updated = Date.now(); }
   }
   scheduleSync();   // 順便把最新持股設定同步到試算表
+}
+
+/* 訪客：讀每日存檔 */
+async function fetchPublic() {
+  const r = await fetch(PUBLIC_QUOTES_URL + "?action=public", { signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  const j = await r.json();
+  if (!j.ok || !j.quotes) throw new Error(j.error || "存檔格式錯誤");
+  return j;
+}
+const fmtTime = iso => new Date(iso).toLocaleString("zh-TW",
+  { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+
+function applyArchived(a, j) {
+  const q = j.quotes[a.ticker];
+  if (!q) { a.error = "無存檔報價"; return false; }
+  a.price = q.price; a.prevClose = q.prevClose;
+  a.currency = q.currency; a.name = q.name;
+  a.error = q.fetchedAt === j.updatedAt ? null : "沿用 " + fmtTime(q.fetchedAt) + " 的存檔";
+  return true;
+}
+
+async function refreshViaPublic() {
+  const j = await fetchPublic();
+  state.assets.forEach(a => applyArchived(a, j));
+  if (j.rates) {
+    state.rates = { ...state.rates, ...j.rates };
+    if (state.fx.auto && j.rates.TWD) { state.fx.rate = j.rates.TWD; state.fx.updated = Date.now(); }
+  }
+  return j.updatedAt;
 }
 
 /* 走公開代理（逐檔） */
@@ -1265,6 +1309,14 @@ document.getElementById("addBtn").addEventListener("click", async () => {
   saveState(); scheduleSync(); render();
   setStatus("查詢 " + tk + " 報價中…");
   try {
+    if (!gsConfigured() && PUBLIC_QUOTES_URL) {
+      const archive = await fetchPublic().catch(() => null);
+      if (archive) {
+        setStatus(applyArchived(asset, archive) ? "" : tk + " 不在每日存檔清單，沒有報價");
+        saveState(); render();
+        return;
+      }
+    }
     let q;
     if (gsConfigured()) {
       const j = await gsCall("quotes", { symbols: tk });
