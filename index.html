@@ -947,19 +947,34 @@ function renderHistory() {
 
   const useUSD = state.base === "USD";
   const pts = histData.map(h => ({ date: h.date, v: useUSD ? h.totalUSD : h.totalTWD }));
-  const W = 800, H = 220, L = 64, R = 14, T = 14, B = 26;
   const vmin0 = Math.min(...pts.map(p => p.v)), vmax0 = Math.max(...pts.map(p => p.v));
-  const pad = (vmax0 - vmin0) * 0.1 || vmax0 * 0.05 || 1;
-  const vmin = vmin0 - pad, vmax = vmax0 + pad;
+  // 縱軸刻度：台幣以 50 萬為一格（美元以 2 萬為一格），區間太大時以倍數放大，最多約 20 格
+  const baseStep = useUSD ? 20000 : 500000;
+  let step = baseStep;
+  while ((Math.ceil(vmax0 / step) - Math.floor(vmin0 / step)) > 20) step += baseStep;
+  let vmin = Math.floor(vmin0 / step) * step, vmax = Math.ceil(vmax0 / step) * step;
+  if (vmax === vmin) { vmin -= step; vmax += step; }
+  const nTicks = Math.round((vmax - vmin) / step);
+  const W = 800, L = 64, R = 14, T = 14, B = 26;
+  const H = T + B + Math.max(180, nTicks * 24);   // 格數多時拉高圖，刻度不擠
   const x = i => L + (W - L - R) * (i / (pts.length - 1));
   const y = v => T + (H - T - B) * (1 - (v - vmin) / (vmax - vmin));
   const compact = v => new Intl.NumberFormat("zh-TW", { notation: "compact", maximumFractionDigits: 1 }).format(v);
 
   let g = "";
-  for (let k = 0; k <= 3; k++) {
-    const vv = vmin + (vmax - vmin) * k / 3, yy = y(vv);
+  for (let k = 0; k <= nTicks; k++) {
+    const vv = vmin + step * k, yy = y(vv);
     g += '<line class="histgrid" x1="' + L + '" y1="' + yy.toFixed(1) + '" x2="' + (W - R) + '" y2="' + yy.toFixed(1) + '"/>' +
          '<text class="histaxis" x="' + (L - 8) + '" y="' + (yy + 4).toFixed(1) + '" text-anchor="end">' + compact(vv) + "</text>";
+  }
+  // 橫軸：每月第一筆標上月份，避開頭尾日期標籤
+  for (let i = 1; i < pts.length - 1; i++) {
+    const m = String(pts[i].date).slice(0, 7);
+    if (m === String(pts[i - 1].date).slice(0, 7)) continue;
+    const xx = x(i);
+    if (xx - L < 90 || (W - R) - xx < 90) continue;
+    g += '<line class="histgrid" x1="' + xx.toFixed(1) + '" y1="' + T + '" x2="' + xx.toFixed(1) + '" y2="' + (H - B) + '" stroke-dasharray="2 4"/>' +
+         '<text class="histaxis" x="' + xx.toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + Number(m.slice(5)) + "月</text>";
   }
   const path = pts.map((p, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(p.v).toFixed(1)).join(" ");
   const lastI = pts.length - 1;
