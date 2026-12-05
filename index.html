@@ -1062,6 +1062,47 @@ const ETF_INFO = {
     exchange: "美國 Nasdaq", risk: "中",
     riskNote: "利率上升時價格下跌，另有信用風險；以台幣衡量有美元匯率風險。",
   },
+  "0056.TW": {
+    desc: "元大高股息，挑選預測現金股利殖利率較高的台股，季配息。",
+    invest: "臺灣高股息指數的 50 檔成分股（自市值前 150 大中篩選）",
+    exchange: "臺灣證券交易所", risk: "高",
+    riskNote: "只投資台股，會隨台股漲跌；高股息不代表保本或固定配息，配息來源可能含收益平準金。與 0050、006208 的成分股可能重疊。",
+  },
+  "2412.TW": {
+    stock: true,
+    desc: "中華電信，台灣最大的綜合電信業者。",
+    invest: "固網、行動通信、寬頻上網，以及雲端、資安、資料中心等企業資通訊服務",
+    exchange: "臺灣證券交易所", risk: "中高",
+    riskNote: "單一公司股票；電信業需求相對穩定，但有同業競爭、資本支出與法規管制風險。",
+  },
+  "3045.TW": {
+    stock: true,
+    desc: "台灣大哥大，經營電信與零售電商（momo）。",
+    invest: "行動通信與企業服務等電信業務，以及以 momo 為主的零售業務",
+    exchange: "臺灣證券交易所", risk: "中高",
+    riskNote: "單一公司股票；有電信同業競爭，零售電商營收占比高但利潤較薄。",
+  },
+  "9930.TW": {
+    stock: true,
+    desc: "中聯資源，將煉鋼爐石等再利用的綠能環保公司，中鋼為母公司。",
+    invest: "高爐石粉與高爐水泥的製造銷售、資源再生與廢棄物清理",
+    exchange: "臺灣證券交易所", risk: "高",
+    riskNote: "單一公司股票；需求受公共工程與廠房建設景氣影響，爐石等業務與中鋼關係密切。",
+  },
+  "1264.TWO": {
+    stock: true,
+    desc: "德麥，烘焙原料供應商。",
+    invest: "進口與銷售烘焙原料、乳製品、烘焙食品、包材與器具，並生產預拌粉",
+    exchange: "臺灣櫃買中心", risk: "高",
+    riskNote: "單一公司股票且規模較小；受原料價格、匯率、食品安全與餐飲烘焙景氣影響。",
+  },
+  "6803.TWO": {
+    stock: true,
+    desc: "崑鼎（崑鼎綠能環保），中鼎集團旗下的環保公司。",
+    invest: "焚化發電廠投資與操作營運、廢棄物清運處理、太陽能發電等",
+    exchange: "臺灣櫃買中心", risk: "中高",
+    riskNote: "單一公司股票；營運依賴焚化廠等合約的取得與續約，並受環保法規與設備運轉狀況影響。",
+  },
 };
 const RISK_COLOR = {
   "低": "var(--status-good)", "中": "var(--status-warn)", "中高": "var(--c8)",
@@ -1077,7 +1118,7 @@ function infoHtml(a) {
   return '<div class="t-title">' + esc(a.ticker) + "</div>" +
     (a.name ? '<div class="t-sub">' + esc(a.name) + "</div>" : "") +
     "<dl>" +
-      (info ? line("簡單說明", esc(info.desc)) + line("投資標的", esc(info.invest)) : "") +
+      (info ? line("簡單說明", esc(info.desc)) + line(info.stock ? "主要業務" : "投資標的", esc(info.invest)) : "") +
       line("交易所", esc(exchange)) +
       line("計價幣別", esc(a.currency || "—")) +
       (info ? line("風險評估", '<span class="risk" style="--risk:' + RISK_COLOR[info.risk] + '">' + info.risk + "風險</span><br>" + esc(info.riskNote)) : "") +
