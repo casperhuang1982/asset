@@ -170,7 +170,7 @@
   #tip.info .t-note { margin-top: 6px; font-size: 11px; color: var(--text-muted); }
   .risk { display: inline-block; padding: 0 8px; border: 1px solid var(--risk); border-radius: 99px; font-weight: 600; }
   .risk::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: var(--risk); }
-  .c-ticker { cursor: help; }
+  .c-ticker[data-i] { cursor: help; }
   .tickrow { display: flex; align-items: center; gap: 4px; }
   .tickrow .ticker { min-width: 0; }
   .infomark { flex: none; font-size: 11px; color: var(--text-muted); }
@@ -280,10 +280,10 @@
       grid-template-columns: 40px 1fr 1fr 32px;
       grid-template-areas:
         "drag tick tick del"
-        "price price shares shares"
-        "value value curpct curpct"
+        "price price curpct curpct"
         "target target dev dev"
-        "act act act act";
+        "act act act act"
+        "shares shares value value";
     }
     .holdings td, .holdings .sortcell, .holdings .c-del { display: block; width: auto; padding: 0; text-align: left; min-width: 0; }
     .holdings td[data-label]::before {
@@ -391,12 +391,12 @@
             <th class="left c-ticker">代號</th>
             <th class="c-cur">幣別</th>
             <th class="c-price">現價</th>
-            <th class="c-shares">持有股數</th>
-            <th class="c-value">市值（<span class="baseCurTxt">TWD</span>）</th>
             <th class="c-curpct">目前 %</th>
             <th class="c-target">目標 %</th>
             <th class="c-dev" title="目前 − 目標">偏離<span class="opt">（目前−目標）</span></th>
             <th class="c-action">再平衡建議</th>
+            <th class="c-shares">持有股數</th>
+            <th class="c-value">市值（<span class="baseCurTxt">TWD</span>）</th>
             <th class="c-del"></th>
           </tr>
         </thead>
@@ -405,11 +405,12 @@
           <tr>
             <td></td>
             <td class="left foot-label">合計</td>
-            <td class="c-cur"></td><td></td><td></td>
-            <td class="num" id="footTotal" data-label="市值">–</td>
+            <td class="c-cur"></td><td></td>
             <td class="num" id="footCurPct" data-label="目前 %">–</td>
             <td class="num" id="footTargetPct" data-label="目標 %">–</td>
             <td></td><td></td><td></td>
+            <td class="num" id="footTotal" data-label="市值">–</td>
+            <td></td>
           </tr>
         </tfoot>
       </table>
@@ -483,7 +484,18 @@ const DEFAULT_STATE = {
   ],
 };
 
+/* 現金：固定存在、不可刪除的一筆部位。以 1 單位 = 1 TWD 計價（shares 就是金額），不查報價 */
+const CASH = "現金";
+const isCash = a => a.ticker === CASH;
+const stocks = () => state.assets.filter(a => !isCash(a));   // 需要查報價的標的
+function ensureCash() {
+  let a = state.assets.find(isCash);
+  if (!a) { a = { ticker: CASH, shares: 0, target: 0 }; state.assets.push(a); }
+  Object.assign(a, { price: 1, prevClose: null, currency: "TWD", name: "新台幣", error: null });
+}
+
 let state = loadState();
+ensureCash();
 
 function loadState() {
   try {
@@ -631,8 +643,8 @@ async function refreshAll() {
 
 /* 走自己的 Apps Script：一次拿全部報價＋匯率表 */
 async function refreshViaGs() {
-  const j = await gsCall("quotes", { symbols: state.assets.map(a => a.ticker).join(",") });
-  state.assets.forEach(a => {
+  const j = await gsCall("quotes", { symbols: stocks().map(a => a.ticker).join(",") });
+  stocks().forEach(a => {
     const q = j.quotes && j.quotes[a.ticker];
     if (q && q.price != null) {
       a.price = q.price; a.prevClose = q.prevClose;
@@ -670,7 +682,7 @@ function applyArchived(a, j) {
 
 async function refreshViaPublic() {
   const j = await fetchPublic();
-  state.assets.forEach(a => applyArchived(a, j));
+  stocks().forEach(a => applyArchived(a, j));
   if (j.rates) {
     state.rates = { ...state.rates, ...j.rates };
     if (state.fx.auto && j.rates.TWD) { state.fx.rate = j.rates.TWD; state.fx.updated = Date.now(); }
@@ -680,7 +692,7 @@ async function refreshViaPublic() {
 
 /* 走公開代理（逐檔） */
 async function refreshViaProxies() {
-  const jobs = state.assets.map(async a => {
+  const jobs = stocks().map(async a => {
     try {
       const q = await fetchQuote(a.ticker);
       a.price = q.price; a.prevClose = q.prevClose;
@@ -855,6 +867,7 @@ function renderTable(rows, total, targetSum) {
 
   rows.forEach((r, i) => {
     const a = r.a;
+    const cash = isCash(a);
     const tr = document.createElement("tr");
 
     // 漲跌
@@ -875,7 +888,12 @@ function renderTable(rows, total, targetSum) {
 
     // 再平衡建議
     let actHtml = '<span class="action none">—</span>';
-    if (a.price != null && r.priceBase != null && Math.abs(r.deltaShares) >= 1) {
+    if (cash && Math.abs(r.deltaShares) >= 1) {
+      const amt = fmt.money(Math.abs(r.deltaShares), "TWD");
+      actHtml = r.deltaShares > 0
+        ? '<span class="action buy">▲ 增加 <span class="amt">' + amt + "</span></span>"
+        : '<span class="action sell">▼ 動用 <span class="amt">' + amt + "</span></span>";
+    } else if (a.price != null && r.priceBase != null && Math.abs(r.deltaShares) >= 1) {
       const n = Math.abs(r.deltaShares);
       const amt = fmt.money(Math.abs(r.deltaShares * r.priceBase), state.base);
       actHtml = r.deltaShares > 0
@@ -891,18 +909,19 @@ function renderTable(rows, total, targetSum) {
 
     tr.innerHTML =
       '<td class="sortcell"><span class="drag" data-i="' + i + '" title="拖曳調整順序" aria-hidden="true">⠿</span></td>' +
-      '<td class="left c-ticker" data-i="' + i + '"><span class="tickrow"><span class="ticker" style="border-left:3px solid ' + colorOf(a) + ';padding-left:7px">' + esc(a.ticker) + '</span><span class="infomark" aria-hidden="true">ⓘ</span></span>' +
+      '<td class="left c-ticker"' + (cash ? "" : ' data-i="' + i + '"') + '><span class="tickrow"><span class="ticker" style="border-left:3px solid ' + colorOf(a) + ';padding-left:7px">' + esc(a.ticker) + '</span>' + (cash ? "" : '<span class="infomark" aria-hidden="true">ⓘ</span>') + "</span>" +
         (a.name ? '<span class="name">' + esc(a.name) + "</span>" : "") +
         (a.error ? '<span class="rowerr">' + esc(a.error) + "</span>" : "") + fxErr + "</td>" +
       '<td class="c-cur"><span class="cur">' + esc(a.currency || "?") + "</span></td>" +
-      '<td class="num c-price" data-label="現價">' + fmt.price(a.price, a.currency) + chg + "</td>" +
-      '<td class="c-shares" data-label="持有股數"><input class="cell num" type="number" step="any" data-i="' + i + '" data-f="shares" value="' + (a.shares ?? 0) + '"></td>' +
-      '<td class="num c-value" data-label="市值">' + fmt.money(r.priceBase != null ? r.value : null, state.base) + "</td>" +
+      '<td class="num c-price" data-label="現價">' + (cash ? "–" : fmt.price(a.price, a.currency) + chg) + "</td>" +
       '<td class="num c-curpct" data-label="目前 %">' + fmt.pct(r.curPct) + "</td>" +
       '<td class="c-target" data-label="目標 %"><input class="cell pct num" type="number" step="any" data-i="' + i + '" data-f="target" value="' + (a.target ?? 0) + '"></td>' +
       '<td class="c-dev" data-label="偏離">' + devHtml + "</td>" +
       '<td class="c-action" data-label="再平衡建議">' + actHtml + "</td>" +
-      '<td class="c-del"><button class="del" data-del="' + i + '" title="刪除">✕</button></td>';
+      '<td class="c-shares" data-label="' + (cash ? "金額（TWD）" : "持有股數") + '"><input class="cell num" type="number" step="any" data-i="' + i + '" data-f="shares" value="' + (a.shares ?? 0) + '"' +
+        (cash ? ' title="現金金額（TWD）" aria-label="現金金額（TWD）"' : "") + "></td>" +
+      '<td class="num c-value" data-label="市值">' + fmt.money(r.priceBase != null ? r.value : null, state.base) + "</td>" +
+      '<td class="c-del">' + (cash ? "" : '<button class="del" data-del="' + i + '" title="刪除">✕</button>') + "</td>";
     tbody.appendChild(tr);
   });
 
@@ -1153,7 +1172,7 @@ function showInfo(e, cell) {
 }
 document.getElementById("tbody").addEventListener("pointermove", e => {
   if (e.pointerType !== "mouse" || e.buttons) return;
-  const cell = e.target.closest(".c-ticker");
+  const cell = e.target.closest(".c-ticker[data-i]");   // 現金列沒有說明卡
   if (cell) showInfo(e, cell);
   else if (infoCell) hideTip();
 });
@@ -1161,7 +1180,7 @@ document.getElementById("tbody").addEventListener("pointerleave", e => {
   if (e.pointerType === "mouse" && infoCell) hideTip();
 });
 document.addEventListener("click", e => {
-  const cell = e.target.closest("#tbody .c-ticker");
+  const cell = e.target.closest("#tbody .c-ticker[data-i]");
   if (cell) {
     if (e.pointerType !== "mouse" && infoCell === cell) hideTip();
     else showInfo(e, cell);
@@ -1309,6 +1328,8 @@ function applyImport(cfg) {
   // 相同代號保留已抓到的報價與顏色，畫面不必等更新才有數字
   const old = new Map(state.assets.map(a => [a.ticker, a]));
   state.assets = cfg.assets.map(a => ({ ...old.get(a.ticker), ...a }));
+  if (!cfg.assets.some(isCash)) state.assets.push(old.get(CASH));   // 舊版備份檔沒有現金：保留目前的
+  ensureCash();
   state.base = cfg.base;
   state.cash = cfg.cash;
   state.fx = { ...state.fx, ...cfg.fx };
@@ -1326,7 +1347,7 @@ document.getElementById("exportBtn").addEventListener("click", () => {
   link.download = "asset-rebalance-settings-" + new Date().toLocaleDateString("sv-SE") + ".json";
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  setIoStatus("已匯出 " + state.assets.length + " 檔持股（不含雲端連線設定）");
+  setIoStatus("已匯出 " + stocks().length + " 檔持股與現金（不含雲端連線設定）");
 });
 document.getElementById("importBtn").addEventListener("click", () => {
   document.getElementById("importFile").click();
@@ -1338,12 +1359,15 @@ document.getElementById("importFile").addEventListener("change", async e => {
   try {
     if (file.size > 1024 * 1024) throw new Error("檔案太大，不像是設定檔");
     const cfg = parseImport(await file.text());
-    const msg = "匯入「" + file.name + "」會取代目前的 " + state.assets.length + " 檔持股，改為 " + cfg.assets.length +
-      " 檔：\n" + cfg.assets.map(a => a.ticker).join("、") +
+    const incoming = cfg.assets.filter(a => !isCash(a));
+    const cash = cfg.assets.find(isCash);
+    const msg = "匯入「" + file.name + "」會取代目前的 " + stocks().length + " 檔持股，改為 " + incoming.length +
+      " 檔：\n" + incoming.map(a => a.ticker).join("、") +
+      "\n\n" + (cash ? "現金會改為 " + fmt.money(cash.shares, "TWD") + "。" : "檔案內沒有現金資料，會保留目前的現金。") +
       (gsConfigured() ? "\n\n已連線雲端，匯入後也會同步到試算表。" : "") + "\n\n確定匯入？";
     if (!confirm(msg)) { setIoStatus("已取消匯入"); return; }
     applyImport(cfg);
-    setIoStatus("已匯入 " + cfg.assets.length + " 檔持股");
+    setIoStatus("已匯入 " + incoming.length + " 檔持股");
   } catch (err) {
     setIoStatus("匯入失敗：" + err.message, true);
   }
