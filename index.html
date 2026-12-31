@@ -151,7 +151,8 @@
   .histdot  { fill: var(--c1); }
   .histgrid { stroke: var(--grid); stroke-width: 1; }
   .histaxis { fill: var(--text-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
-  .histbar  { fill: var(--c2); }
+  .histbar.in  { fill: var(--c2); }   /* 投入：往上 */
+  .histbar.out { fill: var(--c3); }   /* 取出：往下 */
   .histbase { stroke: var(--baseline); stroke-width: 1; }
   .histtitle { fill: var(--text-secondary); font-size: 12px; font-weight: 600; }
   .crosshair { stroke: var(--baseline); stroke-dasharray: 3 3; }
@@ -166,22 +167,23 @@
   .tabs button[aria-selected="true"] { color: var(--text-primary); border-bottom-color: var(--accent); }
   [hidden] { display: none !important; }
 
-  /* 新增投入 */
+  /* 新增投入／取出 */
   .cform { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
   .cform label { display: grid; gap: 3px; font-size: 12px; color: var(--text-muted); }
   .cform input { height: 36px; }
   .cform .grow { flex: 1 1 200px; }
   .cform .grow input { width: 100%; }
-  #cAmount { width: 150px; }
+  .cform input[type="number"] { width: 150px; }
+  .cstatus { margin-top: 8px; min-height: 1.5em; }
   .cgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 16px; align-items: start; }
-  .cstats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+  .cstats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 12px; }
   .cstats .label { font-size: 12px; color: var(--text-muted); }
   .cstats .value { font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
   .cscroll { max-height: 380px; overflow: auto; }
   .cscroll thead th { position: sticky; top: 0; background: var(--surface); }
   .cscroll td.note { white-space: normal; overflow-wrap: anywhere; color: var(--text-secondary); }
   .cscroll td.barcell { width: 38%; }
-  .cbar { display: block; height: 10px; min-width: 3px; border-radius: 0 4px 4px 0; background: var(--c2); }
+  .cbar { display: block; height: 10px; min-width: 3px; border-radius: 0 4px 4px 0; background: var(--flow); }
   tr.editing { background: color-mix(in srgb, var(--accent) 14%, transparent); }
   .seltoggle { display: inline-flex; margin-left: auto; }
   .seltoggle button { border-radius: 0; }
@@ -384,6 +386,7 @@
   <div class="tabs" role="tablist" aria-label="功能頁籤">
     <button role="tab" id="tabMain" aria-controls="pageMain" aria-selected="true">配置與再平衡</button>
     <button role="tab" id="tabContrib" aria-controls="pageContrib" aria-selected="false" tabindex="-1">新增投入</button>
+    <button role="tab" id="tabWithdraw" aria-controls="pageWithdraw" aria-selected="false" tabindex="-1">取出</button>
   </div>
 
   <div id="pageMain" role="tabpanel" aria-labelledby="tabMain">
@@ -471,51 +474,9 @@
 
   </div>
 
-  <div id="pageContrib" role="tabpanel" aria-labelledby="tabContrib" hidden>
-    <div class="panel">
-      <h2 id="cFormTitle">新增投入金額</h2>
-      <form class="cform" id="cForm" novalidate>
-        <label>日期<input type="date" id="cDate"></label>
-        <label>金額（TWD）<input type="number" id="cAmount" min="1" step="any" inputmode="decimal" placeholder="100000"></label>
-        <label class="grow">備註（可不填）<input type="text" id="cNote" maxlength="200" autocomplete="off"></label>
-        <button type="submit" class="primary" id="cSaveBtn">＋ 新增</button>
-        <button type="button" id="cCancelBtn" hidden>取消編輯</button>
-      </form>
-      <div class="hint" id="cStatus" role="status" style="margin-top:8px; min-height:1.5em"></div>
-      <div class="hint">這裡只做記錄，不會自動增加現金或持股；資金到位後，請自行更新「配置與再平衡」的現金或持有股數。</div>
-    </div>
-    <div class="cgrid">
-      <div class="panel">
-        <div class="panelhead"><h2>投入紀錄</h2><span class="hint" id="cCount"></span></div>
-        <div class="cscroll">
-          <table>
-            <thead><tr><th class="left">日期</th><th>金額（TWD）</th><th class="left">備註</th><th></th></tr></thead>
-            <tbody id="cList"></tbody>
-          </table>
-        </div>
-      </div>
-      <div class="panel">
-        <div class="panelhead">
-          <h2>投入統計（TWD）</h2>
-          <span class="seltoggle" role="group" aria-label="統計期間">
-            <button class="small" data-period="month" aria-pressed="true">每月</button>
-            <button class="small" data-period="year" aria-pressed="false">每年</button>
-          </span>
-        </div>
-        <div class="cstats">
-          <div><div class="label">本月</div><div class="value" id="cMonth">–</div></div>
-          <div><div class="label">今年</div><div class="value" id="cYear">–</div></div>
-          <div><div class="label">累計</div><div class="value" id="cAll">–</div></div>
-        </div>
-        <div class="cscroll">
-          <table>
-            <thead><tr><th class="left" id="cPeriodHead">月份</th><th>筆數</th><th>投入金額</th><th></th></tr></thead>
-            <tbody id="cStat"></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  </div>
+  <!-- 兩頁內容相同，由下方 flowTpl 產生 -->
+  <div id="pageContrib" role="tabpanel" aria-labelledby="tabContrib" hidden></div>
+  <div id="pageWithdraw" role="tabpanel" aria-labelledby="tabWithdraw" hidden></div>
 
   <div class="panel">
     <h2>資產歷史走勢 <span class="hint">（存在你的 Google 試算表，每日 08:00 自動記錄）</span></h2>
@@ -543,13 +504,61 @@
 
   <footer>
     資料來源：Yahoo Finance（報價，約延遲 15–20 分鐘）、open.er-api.com（匯率）。
-    持股、目標比率與雲端連線設定僅存在你這台裝置的瀏覽器 localStorage（可用「匯出設定」備份或搬到其他裝置，匯出檔不含雲端連線設定）；設定雲端連線後，持股、每日快照與投入紀錄會寫入你自己的 Google 試算表。<br>
+    持股、目標比率與雲端連線設定僅存在你這台裝置的瀏覽器 localStorage（可用「匯出設定」備份或搬到其他裝置，匯出檔不含雲端連線設定）；設定雲端連線後，持股、每日快照與投入／取出紀錄會寫入你自己的 Google 試算表。<br>
     未設定雲端連線的訪客看到的是每日存檔報價（非即時），且僅涵蓋部分標的。<br>
     本工具僅供參考，不構成投資建議；下單前請以券商即時報價為準。
   </footer>
 </div>
 
 <div id="tip"></div>
+
+<!-- 「新增投入」與「取出」共用的頁面內容，{word} 會換成「投入」或「取出」 -->
+<template id="flowTpl">
+  <div class="panel">
+    <h2 data-el="title">新增{word}金額</h2>
+    <form class="cform" data-el="form" novalidate>
+      <label>日期<input type="date" data-el="date"></label>
+      <label>金額（TWD）<input type="number" data-el="amount" min="1" step="any" inputmode="decimal" placeholder="100000"></label>
+      <label class="grow">備註（可不填）<input type="text" data-el="note" maxlength="200" autocomplete="off"></label>
+      <button type="submit" class="primary" data-el="save">＋ 新增</button>
+      <button type="button" data-el="cancel" hidden>取消編輯</button>
+    </form>
+    <div class="hint cstatus" data-el="status" role="status"></div>
+    <div class="hint" data-el="hint"></div>
+  </div>
+  <div class="cgrid">
+    <div class="panel">
+      <div class="panelhead"><h2>{word}紀錄</h2><span class="hint" data-el="count"></span></div>
+      <div class="cscroll">
+        <table>
+          <thead><tr><th class="left">日期</th><th>金額（TWD）</th><th class="left">備註</th><th></th></tr></thead>
+          <tbody data-el="list"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panelhead">
+        <h2>{word}統計（TWD）</h2>
+        <span class="seltoggle" role="group" aria-label="統計期間">
+          <button class="small" data-period="month" aria-pressed="true">每月</button>
+          <button class="small" data-period="year" aria-pressed="false">每年</button>
+        </span>
+      </div>
+      <div class="cstats">
+        <div><div class="label">本月{word}</div><div class="value" data-el="month">–</div></div>
+        <div><div class="label">今年{word}</div><div class="value" data-el="year">–</div></div>
+        <div><div class="label">累計{word}</div><div class="value" data-el="all">–</div></div>
+        <div><div class="label">累計淨投入（投入 − 取出）</div><div class="value" data-el="net">–</div></div>
+      </div>
+      <div class="cscroll">
+        <table>
+          <thead><tr><th class="left" data-el="periodHead">月份</th><th>筆數</th><th>{word}金額</th><th></th></tr></thead>
+          <tbody data-el="stat"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</template>
 
 <script>
 "use strict";
@@ -1024,7 +1033,7 @@ function renderTable(rows, total, targetSum) {
 }
 
 /* ---------- 頁籤 ---------- */
-const TABS = [["tabMain", "pageMain"], ["tabContrib", "pageContrib"]];
+const TABS = [["tabMain", "pageMain"], ["tabContrib", "pageContrib"], ["tabWithdraw", "pageWithdraw"]];
 function showTab(id) {
   hideTip();
   TABS.forEach(([t, p]) => {
@@ -1039,149 +1048,169 @@ TABS.forEach(([t], i) => {
   btn.addEventListener("click", () => showTab(t));
   btn.addEventListener("keydown", e => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-    const next = TABS[(i + 1) % TABS.length][0];
+    const next = TABS[(i + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length][0];
     showTab(next); document.getElementById(next).focus();
   });
 });
 
-/* ---------- 新增投入（以試算表「新增投入」為準，逐筆存取；不存在瀏覽器） ---------- */
-let contribs = [];          // [{ id, date, amount, note }]，金額一律 TWD
-let contribReady = false;   // 已成功從雲端讀到紀錄，才開放新增／編輯
-let contribBusy = false;
-let contribPeriod = "month";
-let editId = null;          // 編輯中的那一筆
-let draftId = null;         // 新增用的編號：存檔失敗重試時沿用，才不會變成兩筆
-
+/* ---------- 新增投入／取出（各以試算表的同名工作表為準，逐筆存取；不存在瀏覽器） ---------- */
 const today = () => new Date().toLocaleDateString("sv-SE");   // 本地日期 yyyy-mm-dd
 const twd = v => fmt.money(v, "TWD");
 const sumAmount = list => list.reduce((s, c) => s + c.amount, 0);
 
-function setContribStatus(msg, isErr) {
-  const el = document.getElementById("cStatus");
-  el.textContent = msg;
-  el.classList.toggle("err", !!isErr);
-}
+function makeFlow(cfg) {
+  const word = cfg.word, root = document.getElementById(cfg.page);
+  root.innerHTML = document.getElementById("flowTpl").innerHTML.replaceAll("{word}", word);
+  root.style.setProperty("--flow", cfg.color);
+  const el = name => root.querySelector('[data-el="' + name + '"]');
+  el("hint").textContent = cfg.hint;
 
-/* 三個動作都回傳最新的完整清單，直接取代畫面上的資料 */
-async function contribCall(action, params) {
-  let j;
-  try { j = await gsCall(action, params); }
-  catch (e) {
-    throw e.message === "未知的 action" ? new Error("雲端程式還不支援投入紀錄，請先更新 Apps Script 的 Code.gs") : e;
+  const flow = {
+    word, el, load, render, reset: resetForm,
+    items: [],       // [{ id, date, amount, note }]，金額一律 TWD、正數
+    ready: false,    // 已成功從雲端讀到紀錄，才開放新增／編輯
+  };
+  let busy = false, period = "month";
+  let editId = null;    // 編輯中的那一筆
+  let draftId = null;   // 新增用的編號：存檔失敗重試時沿用，才不會變成兩筆
+
+  function setStatus(msg, isErr) {
+    el("status").textContent = msg;
+    el("status").classList.toggle("err", !!isErr);
   }
-  contribs = j.contribs;
-  contribReady = true;
-  return j.skipped ? "（試算表有 " + j.skipped + " 列的日期或金額不正確，未列入）" : "";
-}
 
-async function loadContribs() {
-  if (!gsConfigured()) {
-    contribs = []; contribReady = false;
-    setContribStatus("需要先在下方「雲端連線」完成設定，才能記錄投入金額。");
-  } else {
-    setContribStatus("讀取投入紀錄中…");
-    try { setContribStatus(await contribCall("contribs")); }
-    catch (e) { setContribStatus("投入紀錄載入失敗：" + e.message, true); }
+  /* 三個動作都回傳最新的完整清單，直接取代畫面上的資料 */
+  async function call(action, params) {
+    let j;
+    try { j = await gsCall(action, params); }
+    catch (e) {
+      throw e.message === "未知的 action" ? new Error("雲端程式還不支援" + word + "紀錄，請先更新 Apps Script 的 Code.gs") : e;
+    }
+    flow.items = j.contribs;
+    flow.ready = true;
+    return j.skipped ? "（試算表有 " + j.skipped + " 列的日期或金額不正確，未列入）" : "";
   }
-  renderContribs(); renderHistory();
-}
 
-function resetContribForm() {
-  editId = null; draftId = crypto.randomUUID();
-  document.getElementById("cDate").value = today();
-  document.getElementById("cAmount").value = "";
-  document.getElementById("cNote").value = "";
-}
+  async function load() {
+    if (!gsConfigured()) {
+      flow.items = []; flow.ready = false;
+      setStatus("需要先在下方「雲端連線」完成設定，才能記錄" + word + "金額。");
+    } else {
+      setStatus("讀取" + word + "紀錄中…");
+      try { setStatus(await call(cfg.actions.list)); }
+      catch (e) { setStatus(word + "紀錄載入失敗：" + e.message, true); }
+    }
+    renderFlows();
+  }
 
-function renderContribs() {
-  const editing = !!editId;
-  document.getElementById("cFormTitle").textContent = editing ? "編輯投入紀錄" : "新增投入金額";
-  const save = document.getElementById("cSaveBtn");
-  save.textContent = editing ? "儲存修改" : "＋ 新增";
-  save.disabled = contribBusy || !contribReady;
-  const cancel = document.getElementById("cCancelBtn");
-  cancel.hidden = !editing; cancel.disabled = contribBusy;
-  document.getElementById("cDate").max = today();
+  function resetForm() {
+    editId = null; draftId = crypto.randomUUID();
+    el("date").value = today();
+    el("amount").value = "";
+    el("note").value = "";
+  }
 
-  // 清單：新的在上面
-  const list = contribs.slice().sort((a, b) => b.date.localeCompare(a.date));
-  document.getElementById("cCount").textContent = list.length ? "共 " + list.length + " 筆" : "";
-  const dis = contribBusy ? " disabled" : "";
-  document.getElementById("cList").innerHTML = list.map(c =>
-    '<tr' + (c.id === editId ? ' class="editing"' : "") + '><td class="left num">' + esc(c.date) + '</td><td class="num">' + twd(c.amount) +
-    '</td><td class="left note">' + esc(c.note) + '</td><td><button class="small" data-cedit="' + esc(c.id) + '"' + dis + '>編輯</button> ' +
-    '<button class="del" data-cdel="' + esc(c.id) + '" title="刪除" aria-label="刪除 ' + esc(c.date) + ' 的投入"' + dis + ">✕</button></td></tr>"
-  ).join("") || '<tr><td class="left hint" colspan="4">還沒有投入紀錄</td></tr>';
+  function render() {
+    const editing = !!editId;
+    el("title").textContent = (editing ? "編輯" + word + "紀錄" : "新增" + word + "金額");
+    el("save").textContent = editing ? "儲存修改" : "＋ 新增";
+    el("save").disabled = busy || !flow.ready;
+    el("cancel").hidden = !editing; el("cancel").disabled = busy;
+    el("date").max = today();
 
-  // 統計
-  const now = today(), has = contribReady;
-  const sumOf = prefix => has ? twd(sumAmount(contribs.filter(c => c.date.startsWith(prefix)))) : "–";
-  document.getElementById("cMonth").textContent = sumOf(now.slice(0, 7));
-  document.getElementById("cYear").textContent = sumOf(now.slice(0, 4));
-  document.getElementById("cAll").textContent = sumOf("");
-  const byYear = contribPeriod === "year";
-  document.getElementById("cPeriodHead").textContent = byYear ? "年度" : "月份";
-  document.querySelectorAll("[data-period]").forEach(b => b.setAttribute("aria-pressed", b.dataset.period === contribPeriod));
-  const groups = new Map();
-  list.forEach(c => {
-    const k = c.date.slice(0, byYear ? 4 : 7), g = groups.get(k) || { n: 0, sum: 0 };
-    g.n++; g.sum += c.amount; groups.set(k, g);
+    // 清單：新的在上面
+    const list = flow.items.slice().sort((a, b) => b.date.localeCompare(a.date));
+    el("count").textContent = list.length ? "共 " + list.length + " 筆" : "";
+    const dis = busy ? " disabled" : "";
+    el("list").innerHTML = list.map(c =>
+      "<tr" + (c.id === editId ? ' class="editing"' : "") + '><td class="left num">' + esc(c.date) + '</td><td class="num">' + twd(c.amount) +
+      '</td><td class="left note">' + esc(c.note) + '</td><td><button class="small" data-cedit="' + esc(c.id) + '"' + dis + ">編輯</button> " +
+      '<button class="del" data-cdel="' + esc(c.id) + '" title="刪除" aria-label="刪除 ' + esc(c.date) + " 的" + word + '"' + dis + ">✕</button></td></tr>"
+    ).join("") || '<tr><td class="left hint" colspan="4">還沒有' + word + "紀錄</td></tr>";
+
+    // 統計
+    const now = today();
+    const sumOf = prefix => flow.ready ? twd(sumAmount(flow.items.filter(c => c.date.startsWith(prefix)))) : "–";
+    el("month").textContent = sumOf(now.slice(0, 7));
+    el("year").textContent = sumOf(now.slice(0, 4));
+    el("all").textContent = sumOf("");
+    el("net").textContent = flowIn.ready && flowOut.ready ? twd(sumAmount(flowIn.items) - sumAmount(flowOut.items)) : "–";
+    const byYear = period === "year";
+    el("periodHead").textContent = byYear ? "年度" : "月份";
+    root.querySelectorAll("[data-period]").forEach(b => b.setAttribute("aria-pressed", b.dataset.period === period));
+    const groups = new Map();
+    list.forEach(c => {
+      const k = c.date.slice(0, byYear ? 4 : 7), g = groups.get(k) || { n: 0, sum: 0 };
+      g.n++; g.sum += c.amount; groups.set(k, g);
+    });
+    const max = Math.max(1, ...[...groups.values()].map(g => g.sum));
+    el("stat").innerHTML = [...groups].map(([k, g]) =>
+      '<tr><td class="left num">' + esc(k) + '</td><td class="num">' + g.n + '</td><td class="num">' + twd(g.sum) +
+      '</td><td class="barcell"><span class="cbar" style="width:' + (g.sum / max * 100).toFixed(1) + '%"></span></td></tr>'
+    ).join("") || '<tr><td class="left hint" colspan="4">還沒有可統計的資料</td></tr>';
+  }
+
+  /* 送出新增／編輯／刪除：期間鎖住按鈕，成功後走勢圖一起更新 */
+  async function submit(action, params, doneMsg) {
+    busy = true; render();
+    setStatus("儲存中…");
+    let ok = false;
+    try {
+      setStatus(doneMsg + await call(action, params));
+      ok = true;
+    } catch (e) { setStatus("沒有完成：" + e.message, true); }
+    busy = false;
+    if (ok && (action === cfg.actions.save || params.id === editId)) resetForm();
+    renderFlows();
+  }
+
+  el("form").addEventListener("submit", e => {
+    e.preventDefault();
+    if (busy || !flow.ready) return;
+    const date = el("date").value, amount = Number(el("amount").value), note = el("note").value.trim();
+    if (!date) { setStatus("請選擇日期", true); return; }
+    if (date > today()) { setStatus("日期不能晚於今天", true); return; }
+    if (!(amount > 0)) { setStatus("請輸入大於 0 的金額", true); return; }
+    submit(cfg.actions.save, { contrib: { id: editId || draftId, date, amount, note }, edit: !!editId },
+      (editId ? "已更新 " : "已新增 ") + date + " " + word + " " + twd(amount));
   });
-  const max = Math.max(1, ...[...groups.values()].map(g => g.sum));
-  document.getElementById("cStat").innerHTML = [...groups].map(([k, g]) =>
-    '<tr><td class="left num">' + esc(k) + '</td><td class="num">' + g.n + '</td><td class="num">' + twd(g.sum) +
-    '</td><td class="barcell"><span class="cbar" style="width:' + (g.sum / max * 100).toFixed(1) + '%"></span></td></tr>'
-  ).join("") || '<tr><td class="left hint" colspan="4">還沒有可統計的資料</td></tr>';
+  el("cancel").addEventListener("click", () => { resetForm(); setStatus(""); render(); });
+  el("list").addEventListener("click", e => {
+    const b = e.target.closest("[data-cedit], [data-cdel]");
+    if (!b || busy) return;
+    const c = flow.items.find(x => x.id === (b.dataset.cedit || b.dataset.cdel));
+    if (!c) return;
+    const label = c.date + " " + word + " " + twd(c.amount);
+    if (b.dataset.cdel) {
+      if (confirm("確定刪除 " + label + "？")) submit(cfg.actions.del, { id: c.id }, "已刪除 " + label);
+      return;
+    }
+    editId = c.id;
+    el("date").value = c.date;
+    el("amount").value = c.amount;
+    el("note").value = c.note;
+    setStatus(""); render();
+    el("amount").focus();
+  });
+  root.querySelectorAll("[data-period]").forEach(b => b.addEventListener("click", () => {
+    period = b.dataset.period; render();
+  }));
+  return flow;
 }
 
-/* 送出新增／編輯／刪除：期間鎖住按鈕，成功後走勢圖一起更新 */
-async function submitContrib(action, params, doneMsg) {
-  contribBusy = true; renderContribs();
-  setContribStatus("儲存中…");
-  let ok = false;
-  try {
-    setContribStatus(doneMsg + await contribCall(action, params));
-    ok = true;
-  } catch (e) { setContribStatus("沒有完成：" + e.message, true); }
-  contribBusy = false;
-  if (ok && (action === "savecontrib" || params.id === editId)) resetContribForm();
-  renderContribs(); renderHistory();
-}
-
-document.getElementById("cForm").addEventListener("submit", e => {
-  e.preventDefault();
-  if (contribBusy || !contribReady) return;
-  const date = document.getElementById("cDate").value;
-  const amount = Number(document.getElementById("cAmount").value);
-  const note = document.getElementById("cNote").value.trim();
-  if (!date) { setContribStatus("請選擇日期", true); return; }
-  if (date > today()) { setContribStatus("日期不能晚於今天", true); return; }
-  if (!(amount > 0)) { setContribStatus("請輸入大於 0 的金額", true); return; }
-  submitContrib("savecontrib", { contrib: { id: editId || draftId, date, amount, note }, edit: !!editId },
-    (editId ? "已更新 " : "已新增 ") + date + " 投入 " + twd(amount));
+const flowIn = makeFlow({
+  page: "pageContrib", word: "投入", color: "var(--c2)",
+  actions: { list: "contribs", save: "savecontrib", del: "delcontrib" },
+  hint: "這裡只做記錄，不會自動增加現金或持股；資金到位後，請自行更新「配置與再平衡」的現金或持有股數。",
 });
-document.getElementById("cCancelBtn").addEventListener("click", () => {
-  resetContribForm(); setContribStatus(""); renderContribs();
+const flowOut = makeFlow({
+  page: "pageWithdraw", word: "取出", color: "var(--c3)",
+  actions: { list: "withdraws", save: "savewithdraw", del: "delwithdraw" },
+  hint: "記錄從資產拿出去用的錢，金額填正數；賣掉一檔再買另一檔不用記。這裡只做記錄，不會自動減少現金或持股，請自行更新「配置與再平衡」。",
 });
-document.getElementById("cList").addEventListener("click", e => {
-  const b = e.target.closest("[data-cedit], [data-cdel]");
-  if (!b || contribBusy) return;
-  const c = contribs.find(x => x.id === (b.dataset.cedit || b.dataset.cdel));
-  if (!c) return;
-  if (b.dataset.cdel) {
-    if (confirm("確定刪除 " + c.date + " 投入 " + twd(c.amount) + "？")) submitContrib("delcontrib", { id: c.id }, "已刪除 " + c.date + " 投入 " + twd(c.amount));
-    return;
-  }
-  editId = c.id;
-  document.getElementById("cDate").value = c.date;
-  document.getElementById("cAmount").value = c.amount;
-  document.getElementById("cNote").value = c.note;
-  setContribStatus(""); renderContribs();
-  document.getElementById("cAmount").focus();
-});
-document.querySelectorAll("[data-period]").forEach(b => b.addEventListener("click", () => {
-  contribPeriod = b.dataset.period; renderContribs();
-}));
+const FLOWS = [flowIn, flowOut];
+function renderFlows() { FLOWS.forEach(f => f.render()); renderHistory(); }   // 淨投入與走勢圖都用到兩邊的資料
+function loadFlows() { FLOWS.forEach(f => f.load()); }
 
 /* ---------- 歷史走勢 ---------- */
 let histData = [];
@@ -1219,20 +1248,24 @@ function renderHistory() {
   const dayNo = d => Date.parse(d + "T00:00:00Z") / 86400000;
   const pts = histData.map(h => ({ date: h.date, d: dayNo(h.date), v: useUSD ? h.totalUSD : h.totalTWD }));
 
-  // 每日投入：同一天合計；只畫走勢圖起始日到今天的部分，更早的只列入統計
+  // 每日投入／取出：同一天合計；只畫走勢圖起始日到今天的部分，更早的只列入統計
   const first = pts[0].date, fxOf = new Map(histData.map(h => [h.date, h.fx]));
-  const invest = new Map();
-  contribs.forEach(c => {
-    if (c.date < first || c.date > today()) return;
-    const g = invest.get(c.date) || { v: 0, notes: [] };
-    g.v += useUSD ? c.amount / (fxOf.get(c.date) || state.fx.rate) : c.amount;
-    if (c.note) g.notes.push(c.note);
-    invest.set(c.date, g);
-  });
-  const early = contribs.filter(c => c.date < first).length;
-  if (early) info.textContent += "；有 " + early + " 筆投入早於 " + first + "，只列入統計，不畫在圖上";
-  const bars = [...invest].map(([date, g]) => ({ date, d: dayNo(date), v: g.v, notes: g.notes })).sort((a, b) => a.d - b.d);
-  // 滑鼠移動時對到最近的一天（有快照或有投入的日子）
+  const daily = flow => {
+    const m = new Map();
+    flow.items.forEach(c => {
+      if (c.date < first || c.date > today()) return;
+      const g = m.get(c.date) || { v: 0, notes: [] };
+      g.v += useUSD ? c.amount / (fxOf.get(c.date) || state.fx.rate) : c.amount;
+      if (c.note) g.notes.push(c.note);
+      m.set(c.date, g);
+    });
+    return m;
+  };
+  const inOf = daily(flowIn), outOf = daily(flowOut);
+  const early = FLOWS.map(f => [f.items.filter(c => c.date < first).length, f.word]).filter(e => e[0]);
+  if (early.length) info.textContent += "；有 " + early.map(e => e[0] + " 筆" + e[1]).join("、") + "早於 " + first + "，只列入統計，不畫在圖上";
+  const bars = [["in", inOf], ["out", outOf]].flatMap(([cls, m]) => [...m].map(([date, g]) => ({ date, d: dayNo(date), v: g.v, cls })));
+  // 滑鼠移動時對到最近的一天（有快照、投入或取出的日子）
   const days = [...new Map([...pts, ...bars].map(p => [p.date, p.d]))].map(([date, d]) => ({ date, d }));
   const totalOf = new Map(pts.map(p => [p.date, p.v]));
   const vmin0 = Math.min(...pts.map(p => p.v)), vmax0 = Math.max(...pts.map(p => p.v));
@@ -1246,7 +1279,13 @@ function renderHistory() {
   const W = Math.max(340, Math.min(800, el.clientWidth || 800));   // 窄螢幕用實際寬度，文字才不會被縮小
   const L = 64, R = 14, T = 30, B = 26;
   const plotB = T + Math.max(180, nTicks * 24);   // 折線區底部；格數多時拉高圖，刻度不擠
-  const barT = plotB + 44, barB = barT + 80;      // 投入長條區：獨立刻度，與折線共用日期軸
+  // 投入／取出長條區：獨立刻度，與折線共用日期軸；投入往上、取出往下，同一把尺
+  const maxOf = m => Math.max(0, ...[...m.values()].map(g => g.v));
+  const topIn = maxOf(inOf), topOut = maxOf(outOf), top = Math.max(topIn, topOut, 1);
+  const mag = 10 ** Math.floor(Math.log10(top / 3));
+  const bStep = [1, 2, 5, 10].find(k => k * mag * 3 >= top) * mag;   // 較大的一邊最多 3 格
+  const nIn = Math.ceil(topIn / bStep), nOut = Math.ceil(topOut / bStep), ROW = 28;
+  const barT = plotB + 44, bar0 = barT + nIn * ROW, barB = bar0 + nOut * ROW;
   const H = (bars.length ? barB : plotB) + B;
   const d0 = pts[0].d, d1 = Math.max(...days.map(p => p.d));
   const x = d => L + (W - L - R) * (d - d0) / Math.max(1, d1 - d0);
@@ -1269,22 +1308,23 @@ function renderHistory() {
          '<text class="histaxis" x="' + xx.toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + Number(m.slice(5)) + "月</text>";
   }
   if (bars.length) {
-    const top = Math.max(...bars.map(b => b.v)), mag = 10 ** Math.floor(Math.log10(top));
-    const bmax = [1, 2, 5, 10].find(k => k * mag >= top) * mag;
-    const by = v => barB - (barB - barT) * v / bmax;
+    const by = v => bar0 - v / bStep * ROW;
     const w = Math.min(24, Math.max(3, (W - L - R) / Math.max(1, d1 - d0) * 0.7)), r = Math.min(4, w / 2);
-    g += '<text class="histtitle" x="0" y="' + (barT - 16) + '">每日投入（' + state.base + "）</text>";
-    [bmax, bmax / 2].forEach(v => {
-      g += '<line class="histgrid" x1="' + L + '" y1="' + by(v).toFixed(1) + '" x2="' + (W - R) + '" y2="' + by(v).toFixed(1) + '"/>' +
-           '<text class="histaxis" x="' + (L - 8) + '" y="' + (by(v) + 4).toFixed(1) + '" text-anchor="end">' + compact(v) + "</text>";
+    g += '<text class="histtitle" x="0" y="' + (barT - 16) + '">每日' + [topIn && "投入", topOut && "取出"].filter(Boolean).join("／") + "（" + state.base + "）</text>";
+    if (topOut) [["in", "投入", 96], ["out", "取出", 40]].forEach(([cls, label, dx]) => {
+      g += '<rect class="histbar ' + cls + '" x="' + (W - R - dx) + '" y="' + (barT - 26) + '" width="10" height="10" rx="3"/>' +
+           '<text class="histaxis" x="' + (W - R - dx + 14) + '" y="' + (barT - 17) + '">' + label + "</text>";
     });
+    for (let k = -nOut; k <= nIn; k++) {
+      const yy = by(k * bStep);
+      g += '<line class="' + (k ? "histgrid" : "histbase") + '" x1="' + L + '" y1="' + yy + '" x2="' + (W - R) + '" y2="' + yy + '"/>' +
+           '<text class="histaxis" x="' + (L - 8) + '" y="' + (yy + 4) + '" text-anchor="end">' + compact(Math.abs(k * bStep)) + "</text>";
+    }
     bars.forEach(b => {
-      const cx = x(b.d), yt = Math.min(by(b.v), barB - 2), rr = Math.min(r, barB - yt);   // 金額很小也至少看得到 2px
-      g += '<path class="histbar" d="M' + (cx - w / 2).toFixed(1) + " " + barB + "V" + (yt + rr).toFixed(1) +
-        "q0 " + -rr + " " + rr + " " + -rr + "h" + (w - 2 * rr).toFixed(1) + "q" + rr + " 0 " + rr + " " + rr + "V" + barB + 'Z"/>';
+      const s = b.cls === "in" ? 1 : -1, len = Math.max(2, b.v / bStep * ROW), rr = Math.min(r, len);   // 金額很小也至少看得到 2px
+      g += '<path class="histbar ' + b.cls + '" d="M' + (x(b.d) - w / 2).toFixed(1) + " " + bar0 + "v" + (-s * (len - rr)).toFixed(1) +
+        "q0 " + -s * rr + " " + rr + " " + -s * rr + "h" + (w - 2 * rr).toFixed(1) + "q" + rr + " 0 " + rr + " " + s * rr + "V" + bar0 + 'Z"/>';
     });
-    g += '<line class="histbase" x1="' + L + '" y1="' + barB + '" x2="' + (W - R) + '" y2="' + barB + '"/>' +
-         '<text class="histaxis" x="' + (L - 8) + '" y="' + (barB + 4) + '" text-anchor="end">0</text>';
   }
   const path = pts.map((p, i) => (i ? "L" : "M") + x(p.d).toFixed(1) + " " + y(p.v).toFixed(1)).join(" ");
   const lastI = pts.length - 1;
@@ -1293,20 +1333,23 @@ function renderHistory() {
   g += '<text class="histaxis" x="' + L + '" y="' + (H - 6) + '">' + esc(pts[0].date) + "</text>";
   g += '<text class="histaxis" x="' + (W - R) + '" y="' + (H - 6) + '" text-anchor="end">' + esc(days.find(p => p.d === d1).date) + "</text>";
   g += '<line id="histCross" class="crosshair" y1="' + T + '" y2="' + (H - B) + '" x1="0" x2="0" visibility="hidden"/>';
-  el.innerHTML = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="資產歷史走勢' + (bars.length ? "與每日投入金額" : "") + '">' + g + "</svg>";
+  el.innerHTML = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="資產歷史走勢' + (bars.length ? "與每日投入、取出金額" : "") + '">' + g + "</svg>";
 
   const svg = el.querySelector("svg"), cross = el.querySelector("#histCross");
   svg.addEventListener("mousemove", e => {
     const rect = svg.getBoundingClientRect();
     const mx = (e.clientX - rect.left) / rect.width * W;
     const near = days.reduce((a, b) => Math.abs(x(b.d) - mx) < Math.abs(x(a.d) - mx) ? b : a);
-    const xx = x(near.d).toFixed(1), inv = invest.get(near.date);
+    const xx = x(near.d).toFixed(1);
     cross.setAttribute("x1", xx); cross.setAttribute("x2", xx);
     cross.setAttribute("visibility", "visible");
     showTip(e, "<div class='t-title'>" + esc(near.date) + "</div>" +
       "<div class='t-sub'>總資產 " + (totalOf.has(near.date) ? fmt.money(totalOf.get(near.date), state.base) : "當天沒有快照") + "</div>" +
-      (inv ? "<div class='t-sub'><strong>投入 " + fmt.money(inv.v, state.base) + "</strong>" +
-        (inv.notes.length ? "<br>" + esc(inv.notes.slice(0, 3).join("、")) + (inv.notes.length > 3 ? "…" : "") : "") + "</div>" : ""));
+      [["投入", inOf], ["取出", outOf]].map(([label, m]) => {
+        const c = m.get(near.date);
+        return c ? "<div class='t-sub'><strong>" + label + " " + fmt.money(c.v, state.base) + "</strong>" +
+          (c.notes.length ? "<br>" + esc(c.notes.slice(0, 3).join("、")) + (c.notes.length > 3 ? "…" : "") : "") + "</div>" : "";
+      }).join(""));
   });
   svg.addEventListener("mouseleave", () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
 }
@@ -1753,10 +1796,10 @@ document.getElementById("snapBtn").addEventListener("click", async () => {
 
 /* 雲端連線設定 */
 document.getElementById("gsUrl").addEventListener("change", e => {
-  state.gs.url = e.target.value.trim(); saveState(); renderHistory(); loadContribs();
+  state.gs.url = e.target.value.trim(); saveState(); renderHistory(); loadFlows();
 });
 document.getElementById("gsToken").addEventListener("change", e => {
-  state.gs.token = e.target.value.trim(); saveState(); renderHistory(); loadContribs();
+  state.gs.token = e.target.value.trim(); saveState(); renderHistory(); loadFlows();
 });
 document.getElementById("gsTestBtn").addEventListener("click", async () => {
   const st = document.getElementById("gsStatus");
@@ -1770,7 +1813,7 @@ document.getElementById("gsTestBtn").addEventListener("click", async () => {
     st.textContent = "✓ 連線成功";
     scheduleSync();
     loadHistory();
-    loadContribs();
+    loadFlows();
   } catch (e) {
     st.textContent = "✗ 失敗：" + e.message;
   }
@@ -1809,8 +1852,8 @@ if (state.autoRefresh) setAutoRefresh(true);
 render();
 refreshAll();
 loadHistory();
-resetContribForm();
-loadContribs();
+FLOWS.forEach(f => f.reset());
+loadFlows();
 </script>
 </body>
 </html>
